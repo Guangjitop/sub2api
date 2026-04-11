@@ -28,8 +28,11 @@ const (
 	// AntigravityOAuthClientSecretEnv 是 Antigravity OAuth client_secret 的环境变量名。
 	AntigravityOAuthClientSecretEnv = "ANTIGRAVITY_OAUTH_CLIENT_SECRET"
 
-	// 固定的 redirect_uri（用户需手动复制 code）
-	RedirectURI = "http://localhost:8085/callback"
+	// AntigravityOAuthRedirectURIEnv 是 Antigravity OAuth redirect_uri 的环境变量名。
+	AntigravityOAuthRedirectURIEnv = "ANTIGRAVITY_OAUTH_REDIRECT_URI"
+
+	// DefaultRedirectURI 默认 redirect_uri（未配置时兜底）。
+	DefaultRedirectURI = "http://localhost:8085/callback"
 
 	// OAuth scopes
 	Scopes = "https://www.googleapis.com/auth/cloud-platform " +
@@ -55,6 +58,9 @@ var defaultUserAgentVersion = "1.21.9"
 // defaultClientSecret 可通过环境变量 ANTIGRAVITY_OAUTH_CLIENT_SECRET 配置
 var defaultClientSecret = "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"
 
+// RedirectURI 可通过环境变量 ANTIGRAVITY_OAUTH_REDIRECT_URI 配置
+var RedirectURI = DefaultRedirectURI
+
 func init() {
 	// 从环境变量读取版本号，未设置则使用默认值
 	if version := os.Getenv("ANTIGRAVITY_USER_AGENT_VERSION"); version != "" {
@@ -63,6 +69,10 @@ func init() {
 	// 从环境变量读取 client_secret，未设置则使用默认值
 	if secret := os.Getenv(AntigravityOAuthClientSecretEnv); secret != "" {
 		defaultClientSecret = secret
+	}
+	// 从环境变量读取 redirect_uri，未设置则使用默认值
+	if redirectURI := strings.TrimSpace(os.Getenv(AntigravityOAuthRedirectURIEnv)); redirectURI != "" {
+		RedirectURI = redirectURI
 	}
 }
 
@@ -211,6 +221,7 @@ type OAuthSession struct {
 	State        string    `json:"state"`
 	CodeVerifier string    `json:"code_verifier"`
 	ProxyURL     string    `json:"proxy_url,omitempty"`
+	RedirectURI  string    `json:"redirect_uri,omitempty"`
 	CreatedAt    time.Time `json:"created_at"`
 }
 
@@ -325,11 +336,30 @@ func base64URLEncode(data []byte) string {
 	return strings.TrimRight(base64.URLEncoding.EncodeToString(data), "=")
 }
 
+// ResolveRedirectURI 解析 OAuth redirect_uri：
+// 1) 显式传入值（最高优先级）
+// 2) 进程级配置值（环境变量）
+// 3) 默认 localhost 回调（兜底）
+func ResolveRedirectURI(override string) string {
+	if v := strings.TrimSpace(override); v != "" {
+		return v
+	}
+	if v := strings.TrimSpace(RedirectURI); v != "" {
+		return v
+	}
+	return DefaultRedirectURI
+}
+
 // BuildAuthorizationURL 构建 Google OAuth 授权 URL
-func BuildAuthorizationURL(state, codeChallenge string) string {
+func BuildAuthorizationURL(state, codeChallenge string, redirectURI ...string) string {
+	resolvedRedirectURI := ResolveRedirectURI("")
+	if len(redirectURI) > 0 {
+		resolvedRedirectURI = ResolveRedirectURI(redirectURI[0])
+	}
+
 	params := url.Values{}
 	params.Set("client_id", ClientID)
-	params.Set("redirect_uri", RedirectURI)
+	params.Set("redirect_uri", resolvedRedirectURI)
 	params.Set("response_type", "code")
 	params.Set("scope", Scopes)
 	params.Set("state", state)

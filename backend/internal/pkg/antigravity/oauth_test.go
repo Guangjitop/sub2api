@@ -594,8 +594,9 @@ func TestGenerateCodeChallenge_不同输入不同输出(t *testing.T) {
 func TestBuildAuthorizationURL_参数验证(t *testing.T) {
 	state := "test-state-123"
 	codeChallenge := "test-challenge-abc"
+	redirectURI := "https://example.com/auth/callback"
 
-	authURL := BuildAuthorizationURL(state, codeChallenge)
+	authURL := BuildAuthorizationURL(state, codeChallenge, redirectURI)
 
 	// 验证以 AuthorizeURL 开头
 	if !strings.HasPrefix(authURL, AuthorizeURL+"?") {
@@ -612,7 +613,7 @@ func TestBuildAuthorizationURL_参数验证(t *testing.T) {
 
 	expectedParams := map[string]string{
 		"client_id":              ClientID,
-		"redirect_uri":           RedirectURI,
+		"redirect_uri":           redirectURI,
 		"response_type":          "code",
 		"scope":                  Scopes,
 		"state":                  state,
@@ -649,8 +650,9 @@ func TestBuildAuthorizationURL_参数数量(t *testing.T) {
 func TestBuildAuthorizationURL_特殊字符编码(t *testing.T) {
 	state := "state+with/special=chars"
 	codeChallenge := "challenge+value"
+	redirectURI := "https://example.com/auth/callback"
 
-	authURL := BuildAuthorizationURL(state, codeChallenge)
+	authURL := BuildAuthorizationURL(state, codeChallenge, redirectURI)
 
 	parsed, err := url.Parse(authURL)
 	if err != nil {
@@ -660,6 +662,20 @@ func TestBuildAuthorizationURL_特殊字符编码(t *testing.T) {
 	// 解析后应正确还原特殊字符
 	if got := parsed.Query().Get("state"); got != state {
 		t.Errorf("state 参数编码/解码不匹配: got %q, want %q", got, state)
+	}
+}
+
+func TestResolveRedirectURI_优先级(t *testing.T) {
+	old := RedirectURI
+	RedirectURI = "https://env.example.com/auth/callback"
+	t.Cleanup(func() { RedirectURI = old })
+
+	if got := ResolveRedirectURI("https://override.example.com/auth/callback"); got != "https://override.example.com/auth/callback" {
+		t.Fatalf("显式传入值应优先: got %q", got)
+	}
+
+	if got := ResolveRedirectURI(""); got != "https://env.example.com/auth/callback" {
+		t.Fatalf("未传入时应使用环境配置值: got %q", got)
 	}
 }
 
@@ -687,8 +703,11 @@ func TestConstants_值正确(t *testing.T) {
 	if secret != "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" {
 		t.Errorf("默认 client_secret 不匹配: got %s", secret)
 	}
-	if RedirectURI != "http://localhost:8085/callback" {
-		t.Errorf("RedirectURI 不匹配: got %s", RedirectURI)
+	if ResolveRedirectURI("") == "" {
+		t.Error("RedirectURI 不应为空")
+	}
+	if ResolveRedirectURI("") != RedirectURI {
+		t.Errorf("ResolveRedirectURI 与 RedirectURI 不一致: got %s, want %s", ResolveRedirectURI(""), RedirectURI)
 	}
 	if GetUserAgent() != "antigravity/1.21.9 windows/amd64" {
 		t.Errorf("UserAgent 不匹配: got %s", GetUserAgent())

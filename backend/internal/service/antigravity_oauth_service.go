@@ -30,7 +30,7 @@ type AntigravityAuthURLResult struct {
 }
 
 // GenerateAuthURL 生成 Google OAuth 授权链接
-func (s *AntigravityOAuthService) GenerateAuthURL(ctx context.Context, proxyID *int64) (*AntigravityAuthURLResult, error) {
+func (s *AntigravityOAuthService) GenerateAuthURL(ctx context.Context, proxyID *int64, redirectURI ...string) (*AntigravityAuthURLResult, error) {
 	state, err := antigravity.GenerateState()
 	if err != nil {
 		return nil, fmt.Errorf("生成 state 失败: %w", err)
@@ -53,17 +53,22 @@ func (s *AntigravityOAuthService) GenerateAuthURL(ctx context.Context, proxyID *
 			proxyURL = proxy.URL()
 		}
 	}
+	resolvedRedirectURI := antigravity.ResolveRedirectURI("")
+	if len(redirectURI) > 0 {
+		resolvedRedirectURI = antigravity.ResolveRedirectURI(redirectURI[0])
+	}
 
 	session := &antigravity.OAuthSession{
 		State:        state,
 		CodeVerifier: codeVerifier,
 		ProxyURL:     proxyURL,
+		RedirectURI:  resolvedRedirectURI,
 		CreatedAt:    time.Now(),
 	}
 	s.sessionStore.Set(sessionID, session)
 
 	codeChallenge := antigravity.GenerateCodeChallenge(codeVerifier)
-	authURL := antigravity.BuildAuthorizationURL(state, codeChallenge)
+	authURL := antigravity.BuildAuthorizationURL(state, codeChallenge, resolvedRedirectURI)
 
 	return &AntigravityAuthURLResult{
 		AuthURL:   authURL,
@@ -74,10 +79,11 @@ func (s *AntigravityOAuthService) GenerateAuthURL(ctx context.Context, proxyID *
 
 // AntigravityExchangeCodeInput 交换 code 的输入
 type AntigravityExchangeCodeInput struct {
-	SessionID string
-	State     string
-	Code      string
-	ProxyID   *int64
+	SessionID   string
+	State       string
+	Code        string
+	RedirectURI string
+	ProxyID     *int64
 }
 
 // AntigravityTokenInfo token 信息
@@ -120,7 +126,12 @@ func (s *AntigravityOAuthService) ExchangeCode(ctx context.Context, input *Antig
 	}
 
 	// 交换 token
-	tokenResp, err := client.ExchangeCode(ctx, input.Code, session.CodeVerifier)
+	redirectURI := antigravity.ResolveRedirectURI(session.RedirectURI)
+	if v := strings.TrimSpace(input.RedirectURI); v != "" {
+		redirectURI = antigravity.ResolveRedirectURI(v)
+	}
+
+	tokenResp, err := client.ExchangeCode(ctx, input.Code, session.CodeVerifier, redirectURI)
 	if err != nil {
 		return nil, fmt.Errorf("token 交换失败: %w", err)
 	}

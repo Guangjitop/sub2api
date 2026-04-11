@@ -866,6 +866,7 @@ func TestClient_ExchangeCode_Success_RealCall(t *testing.T) {
 	old := defaultClientSecret
 	defaultClientSecret = "test-secret"
 	t.Cleanup(func() { defaultClientSecret = old })
+	redirectURI := "https://example.com/auth/callback"
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -892,7 +893,7 @@ func TestClient_ExchangeCode_Success_RealCall(t *testing.T) {
 		if r.FormValue("grant_type") != "authorization_code" {
 			t.Errorf("grant_type 不匹配: got %s", r.FormValue("grant_type"))
 		}
-		if r.FormValue("redirect_uri") != RedirectURI {
+		if r.FormValue("redirect_uri") != redirectURI {
 			t.Errorf("redirect_uri 不匹配: got %s", r.FormValue("redirect_uri"))
 		}
 
@@ -912,7 +913,7 @@ func TestClient_ExchangeCode_Success_RealCall(t *testing.T) {
 		TokenURL: server.URL,
 	})
 
-	tokenResp, err := client.ExchangeCode(context.Background(), "test-auth-code", "test-verifier")
+	tokenResp, err := client.ExchangeCode(context.Background(), "test-auth-code", "test-verifier", redirectURI)
 	if err != nil {
 		t.Fatalf("ExchangeCode 失败: %v", err)
 	}

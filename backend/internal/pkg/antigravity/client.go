@@ -319,17 +319,21 @@ func shouldFallbackToNextURL(err error, statusCode int) bool {
 }
 
 // ExchangeCode 用 authorization code 交换 token
-func (c *Client) ExchangeCode(ctx context.Context, code, codeVerifier string) (*TokenResponse, error) {
+func (c *Client) ExchangeCode(ctx context.Context, code, codeVerifier string, redirectURI ...string) (*TokenResponse, error) {
 	clientSecret, err := getClientSecret()
 	if err != nil {
 		return nil, err
+	}
+	resolvedRedirectURI := ResolveRedirectURI("")
+	if len(redirectURI) > 0 {
+		resolvedRedirectURI = ResolveRedirectURI(redirectURI[0])
 	}
 
 	params := url.Values{}
 	params.Set("client_id", ClientID)
 	params.Set("client_secret", clientSecret)
 	params.Set("code", code)
-	params.Set("redirect_uri", RedirectURI)
+	params.Set("redirect_uri", resolvedRedirectURI)
 	params.Set("grant_type", "authorization_code")
 	params.Set("code_verifier", codeVerifier)
 

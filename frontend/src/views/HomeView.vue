@@ -391,6 +391,7 @@
             {{ t('home.docs') }}
           </a>
           <a
+            v-if="githubUrl"
             :href="githubUrl"
             target="_blank"
             rel="noopener noreferrer"
@@ -432,8 +433,8 @@ const isHomeContentUrl = computed(() => {
 // Theme
 const isDark = ref(document.documentElement.classList.contains('dark'))
 
-// GitHub URL
-const githubUrl = 'https://github.com/Wei-Shaw/sub2api'
+// GitHub URL (empty by default to hide repo link on public pages)
+const githubUrl = (import.meta.env.VITE_GITHUB_URL || '').trim()
 
 // Auth state
 const isAuthenticated = computed(() => authStore.isAuthenticated)

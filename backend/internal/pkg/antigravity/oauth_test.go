@@ -709,7 +709,7 @@ func TestConstants_值正确(t *testing.T) {
 	if ResolveRedirectURI("") != RedirectURI {
 		t.Errorf("ResolveRedirectURI 与 RedirectURI 不一致: got %s, want %s", ResolveRedirectURI(""), RedirectURI)
 	}
-	if GetUserAgent() != "antigravity/1.21.9 windows/amd64" {
+	if GetUserAgent() != "antigravity/1.23.2 windows/amd64" {
 		t.Errorf("UserAgent 不匹配: got %s", GetUserAgent())
 	}
 	if SessionTTL != 30*time.Minute {
